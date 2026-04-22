@@ -1,0 +1,84 @@
+Microsoft Windows [Version 6.1.7601]
+Copyright (c) 2009 Microsoft Corporation.  All rights reserved.
+
+C:\Users\Administrator>cd desktop
+
+C:\Users\Administrator\Desktop>python servidor5.py
+Archivo seleccionado: C:/Users/Administrator/Desktop/referencia trayectorias/TRA
+YECTORIA_BOSS.src
+Esperando archivo...
+Archivo cargado en: C:/Users/Administrator/Desktop/referencia trayectorias/TRAYE
+CTORIA_BOSS.src
+Requested session timeout to be 3600000ms, got 600000ms instead
+Conectado al servidor OPC UA
+Enviando coordenadas: [[34.0, -45.5], [34.0, -45.407], [33.998, -45.313], [33.99
+6, -45.22], [33.993, -45.126]]...
+Referencia cargada.
+Desconectado del servidor OPC UA
+
+C:\Users\Administrator\Desktop>python servidor5.py
+Archivo seleccionado: C:/Users/Administrator/Desktop/referencia trayectorias/TRA
+YECTORIA_BOSS.src
+Esperando archivo...
+Archivo cargado en: C:/Users/Administrator/Desktop/referencia trayectorias/TRAYE
+CTORIA_BOSS.src
+Requested session timeout to be 3600000ms, got 600000ms instead
+Conectado al servidor OPC UA
+Enviando coordenadas: [[34.0, -45.5], [34.0, -45.407], [33.998, -45.313], [33.99
+6, -45.22], [33.993, -45.126]]...
+Referencia cargada.
+Desconectado del servidor OPC UA
+
+C:\Users\Administrator\Desktop>python --version
+Python 3.8.9
+
+C:\Users\Administrator\Desktop>pip install gevent==21.12.0
+WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status
+=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.con
+nection.HTTPSConnection object at 0x00000000048B5CA0>: Failed to establish a new
+ connection: [Errno 11004] getaddrinfo failed')': /simple/gevent/
+WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status
+=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.con
+nection.HTTPSConnection object at 0x00000000048B5FA0>: Failed to establish a new
+ connection: [Errno 11004] getaddrinfo failed')': /simple/gevent/
+WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status
+=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.con
+nection.HTTPSConnection object at 0x00000000048E22E0>: Failed to establish a new
+ connection: [Errno 11004] getaddrinfo failed')': /simple/gevent/
+WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status
+=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.con
+nection.HTTPSConnection object at 0x00000000048E2490>: Failed to establish a new
+ connection: [Errno 11004] getaddrinfo failed')': /simple/gevent/
+ERROR: Operation cancelled by user
+
+C:\Users\Administrator\Desktop>pip uninstall gevent
+Found existing installation: gevent 20.9.0
+Uninstalling gevent-20.9.0:
+  Would remove:
+    c:\users\administrator\appdata\local\programs\python\python38\lib\site-packa
+ges\gevent-20.9.0.dist-info\*
+    c:\users\administrator\appdata\local\programs\python\python38\lib\site-packa
+ges\gevent\*
+Proceed (Y/n)? n
+
+C:\Users\Administrator\Desktop>python servidor5.py
+Traceback (most recent call last):
+  File "servidor5.py", line 8, in <module>
+    from gevent import monkey
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python38\lib\site-p
+ackages\gevent\__init__.py", line 86, in <module>
+    from gevent._hub_local import get_hub
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python38\lib\site-p
+ackages\gevent\_hub_local.py", line 101, in <module>
+    import_c_accel(globals(), 'gevent.__hub_local')
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python38\lib\site-p
+ackages\gevent\_util.py", line 148, in import_c_accel
+    mod = importlib.import_module(cname)
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python38\lib\import
+lib\__init__.py", line 127, in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+  File "src\\gevent\\_hub_local.py", line 1, in init gevent._gevent_c_hub_local
+ValueError: greenlet.greenlet size changed, may indicate binary incompatibility.
+ Expected 152 from C header, got 40 from PyObject
+
+C:\Users\Administrator\Desktop>

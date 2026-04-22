@@ -1,0 +1,62 @@
+DEF MANN_REF_05_KUKA()
+GLOBAL INTERRUPT DECL 3 WHEN $STOPMESS==TRUE DO IR_STOPM ( )
+INTERRUPT ON 3
+$APO.CDIS = 0.0500
+BAS (#INITMOV,0)
+BAS (#VEL_PTP,10)
+BAS (#ACC_PTP,10)
+
+; ...........................................................................
+;BASE_DATA[7]  SC_MESA_GLOBAL
+;BASE_DATA[20] POS_BOOSTER
+;BASE_DATA[16] BASE_TRABAJO
+; ..................................
+;BASE_DATA[1]={X 3.63, Y 1.61, Z 1190.41, A 89.485, B -0.006, C 0.070}
+BASE_DATA[16]=BASE_DATA[7]:BASE_DATA[20] ; posicionamiento BOSSES MANNESMANN
+$BASE=BASE_DATA[16]
+
+;TOOL_DATA[18]={X 355.887, Y 2.541, Z 336.186, A -179.494, B -89.910, C -0.115} ; VSPIN350 VACIO
+TOOL_DATA[18]={X 333.912, Y 2.543, Z 336.186, A -179.494, B -89.910, C -0.115} ; VSPIN350 WRC
+$TOOL=TOOL_DATA[18]
+
+SetToolBase (18,16,FALSE)
+
+$OUT[271]=FALSE ; DEBURRING
+$OUT[272]=FALSE ; DATA ANALYSIS
+
+$advance=5
+$VEL.CP=0.050 ; 50 mms
+PTP {A1 114.73, A2 -31.97, A3 92.07, A4 -68.14, A5 -77.96, A6 27.69, E1 0, E2 0, E3 0, E4 0, E5 0, E6 0}
+
+; CONTORNO superior BOSSES
+; ...............................
+PTP {A1 116.225, A2 -31.116, A3 90.194, A4 -67.038, A5 -76.974, A6 28.086, E1 0, E2 0, E3 0, E4 0, E5 0, E6 0}
+LIN {X 34.4, Y 39.5594, Z 40, A -135.636, B 0, C 180, E1 0} C_DIS
+LIN {X 34.4, Y 39.5594, Z -5.8, A -135.636, B 0, C 180, E1 0} C_DIS
+$OUT[272]=TRUE ; DATA ANALYSIS
+$VEL.CP=0.050 ; en mms
+; ...........................................................................
+; ENTRADA TANGENCIAL
+CIRC {X 27.3289, Y 36.6304, Z -5.8, A -135.636, B 0, C 180},{X 24.4, Y 29.5594, Z -5.8, A -135.636, B 0, C 180} C_DIS
+
+; CONTACTO PIEZA
+; ...........................................................................
+LIN {X 24.4, Y 23.4031, Z -5.8, A -135.636, B 0, C 180} C_DIS
+CIRC {X 27.1591, Y 16.7455, Z -5.8, A -135.636, B 0, C 180},{X 33.8188, Y 13.9914, Z -5.8, A -135.636, B 0, C 180} C_DIS
+CIRC {X 41.0494, Y 11.0074, Z -5.8, A -135.636, B 0, C 180},{X 43.8983, Y 3.7225, Z -5.8, A -135.636, B 0, C 180} C_DIS
+LIN {X 43.8983, Y -11.2954, Z -5.8, A -135.636, B 0, C 180} C_DIS
+CIRC {X 42.8807, Y -13.7345, Z -5.8, A -135.636, B 0, C 180},{X 40.4313, Y -14.727, Z -5.8, A -135.636, B 0, C 180} C_DIS
+LIN {X 35.148, Y -14.727, Z -5.8, A -135.636, B 0, C 180} C_DIS
+CIRC {X 27.3254, Y -17.9672, Z -5.8, A -135.636, B 0, C 180},{X 24.0852, Y -25.7898, Z -5.8, A -135.636, B 0, C 180} C_DIS
+LIN {X 24.0852, Y -35.7288, Z -5.8, A -135.636, B 0, C 180} C_DIS
+; ...........................................................................
+; SALIDA ARRIB-DCHA
+CIRC {X 27.0141, Y -42.7999, Z -5.8, A -135.636, B 0, C 180},{X 34.0852, Y -45.7288, Z -5.8, A -135.636, B 0, C 180} C_DIS
+$OUT[272]=FALSE ; DATA ANALYSIS
+$VEL.CP=0.050 ; 50 mms
+LIN {X 34.0852, Y -45.7288, Z 40, A -135.636, B 0, C 180} C_DIS
+; ...............................
+
+$OUT[271]=TRUE ; DEBURRING
+PTP {A1 114.73, A2 -31.97, A3 92.07, A4 -68.14, A5 -77.96, A6 27.69, E1 0, E2 0, E3 0, E4 0, E5 0, E6 0}
+END

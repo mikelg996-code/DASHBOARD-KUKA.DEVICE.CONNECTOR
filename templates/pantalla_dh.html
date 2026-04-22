@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Animacion Robot</title>
+  <script src="/static/plotly-latest.min.js"></script>
+  <script src="/static/socket.io.min.js"></script>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: Arial, sans-serif;
+    }
+
+    .encabezado {
+      text-align: center;
+      font-size: 28px;
+      font-weight: bold;
+      padding: 10px;
+      background-color: #f4f4f4;
+    }
+
+    .contenedor {
+      display: flex;
+      height: calc(100% - 60px); /* Deja espacio para el encabezado */
+      width: 100%;
+    }
+
+    .panel_izquierdo {
+      width: 50%;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .logos {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      height: 20%;
+      padding: 10px;
+      gap: 10px;
+    }
+
+    .logos img {
+      max-height: 100%;
+      max-width: 45%;
+      object-fit: contain;
+    }
+
+    #grafico_3d {
+      height: 80%;
+      width: 100%;
+    }
+
+    .panel_derecho {
+      width: 50%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #grafico_avance, #grafico_2d {
+      height: 50%;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="encabezado">MONITORIZACION DE TRAYECTORIAS DEL ROBOT (DH NOMINALES)</div>
+
+  <div class="contenedor">
+    <div class="panel_izquierdo">
+      <div class="logos">
+        <img src="/static/logo_cfaa.png" alt="Logo CFAA">
+        <img src="/static/logo_aims.png" alt="Logo AIMS">
+      </div>
+      <div id="grafico_3d"></div>
+    </div>
+
+    <div class="panel_derecho">
+      <div id="grafico_avance"></div>
+      <div id="grafico_2d"></div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+
+    const trayectoria2D = { x: [], y: [] };
+    const trayectoriaReferencia = { x: [], y: [] };
+    const datosAvance = { x: [], y: [] };
+    let contadorAvance = 0;
+    let maxAvance = 1;
+
+    // Añadir cilindros
+    function generarCilindroMesh(center, radius, height, segmentos, color='rgba(0,0,255,0.5)') {
+      const [cx, cy, cz] = center;
+      const x = [], y = [], z = [];
+      const i = [], j = [], k = [];
+
+      // Crear puntos de la base y la tapa
+      for (let t = 0; t < segmentos; t++) {
+        const theta = 2 * Math.PI * t / segmentos;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        x.push(cx + radius * cosT);           // base
+        y.push(cy + radius * sinT);
+        z.push(cz);
+        
+        x.push(cx + radius * cosT);           // top
+        y.push(cy + radius * sinT);
+        z.push(cz + height);
+      }
+
+      const baseCenterIndex = x.length;
+      x.push(cx); y.push(cy); z.push(cz); // centro base
+
+      const topCenterIndex = x.length;
+      x.push(cx); y.push(cy); z.push(cz + height); // centro tapa
+
+      // Triángulos laterales
+      for (let t = 0; t < segmentos; t++) {
+        const next = (t + 1) % segmentos;
+        const b1 = 2 * t;
+        const t1 = b1 + 1;
+        const b2 = 2 * next;
+        const t2 = b2 + 1;
+
+        i.push(b1, t1, b2); j.push(t1, t2, t2); k.push(b2, b2, b1);
+      }
+
+      // Tapa inferior
+      for (let t = 0; t < segmentos; t++) {
+        const next = (t + 1) % segmentos;
+        i.push(baseCenterIndex, 2 * next, 2 * t);
+        j.push(2 * next, 2 * t, baseCenterIndex);
+        k.push(2 * t, baseCenterIndex, 2 * next);
+      }
+
+      // Tapa superior
+      for (let t = 0; t < segmentos; t++) {
+        const next = (t + 1) % segmentos;
+        i.push(topCenterIndex, 2 * t + 1, 2 * next + 1);
+        j.push(2 * t + 1, 2 * next + 1, topCenterIndex);
+        k.push(2 * next + 1, topCenterIndex, 2 * t + 1);
+      }
+
+      return {
+        type: 'mesh3d',
+        x, y, z, i, j, k,
+        opacity: 0.5,
+        color,
+        flatshading: true,
+        showscale: false
+      };
+    }
+
+
+    const layout3D = {
+      title: 'Simulación de movimientos del robot',
+      scene: {
+        xaxis: { title: 'X' },
+        yaxis: { title: 'Y' },
+        zaxis: { title: 'Z' },
+        annotations: [{
+          x: 0, y: 0, z: 0,
+          showarrow: false,
+          text: 'Origen',
+          font: { size: 12, color: 'black' },
+          align: 'center'
+        }]
+      },
+      margin: { l: 0, r: 0, b: 0, t: 40 },
+      updatemenus: [
+        {
+          type: 'buttons',
+          buttons: [
+            {
+              label: 'Vista Superior',
+              method: 'relayout',
+              args: ['scene.camera', {
+                eye: { x: 0, y: 0, z: 2 },
+                up: { x: 1, y: 0, z: 0 }
+              }]
+            },
+            {
+              label: 'Vista Isométrica',
+              method: 'relayout',
+              args: ['scene.camera', { eye: { x: 1, y: 1, z: 1 } }]
+            },
+            {
+              label: 'Vista Lateral',
+              method: 'relayout',
+              args: ['scene.camera', { eye: { x: -2, y: 0, z: 0 } }]
+            }
+          ],
+          showactive: false,
+          x: 0.01,
+          xanchor: 'left',
+          y: 1.15,
+          yanchor: 'top'
+        }
+      ]
+    };
+
+    const layout2D = {
+      title: 'Trayectoria de mecanizado 2D',
+      xaxis: { title: 'X (mm)' },
+      yaxis: { title: 'Y (mm)' },
+      showlegend: true,
+      dragmode: 'pan',
+      margin: { l: 50, r: 20, b: 40, t: 40 }
+    };
+
+    const layoutAvance = {
+      title: 'Velocidad de avance del TCP (mm/s)',
+      margin: { t: 40, l: 40, r: 20, b: 40 },
+      xaxis: { title: 'Tiempo (frames)' },
+      yaxis: { 
+        title: 'Avance (mm/s)', 
+        range: [0, maxAvance]
+      },
+      showlegend: true
+    };
+
+    const data3D = [
+      {
+        type: 'scatter3d',
+        mode: 'lines',
+        line: { width: 8, color: 'blue' },
+        x: [], y: [], z: [],
+        name: 'KUKA KR240 R2500 CFAA'
+      },
+      {
+        type: 'scatter3d',
+        mode: 'lines',
+        line: { width: 8, color: 'red' },
+        x: [], y: [], z: [],
+        name: 'CABEZAL'
+      },
+      {
+        type: 'scatter3d',
+        mode: 'markers',
+        marker: { size: 5, color: 'red' },
+        x: [], y: [], z: [],
+        name: 'TCP'
+      }
+    ];
+
+    const data2D = [
+      {
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: { width: 4, color: 'green' }, // verde: DH nominales
+        x: [],
+        y: [],
+        name: 'Recorrido TCP (DH nominal)'
+      },
+      {
+        type: 'scatter',
+        mode: 'lines',
+        line: { width: 4, color: 'rgba(128, 128, 128, 0.5)' },
+        x: [],
+        y: [],
+        name: 'Programado'
+      }
+    ];
+
+    const dataAvance = [
+      {
+        type: 'scatter',
+        mode: 'lines+markers',
+        line: { color: 'orange' },
+        x: [],
+        y: [],
+        name: 'Velocidad (KDC)'
+      },
+      {
+        type: 'scatter',
+        mode: 'lines',
+        line: { color: 'blue', dash: 'dash' },
+        x: [],
+        y: [],
+        name: 'Objetivo'
+      }
+    ];
+    
+    const mesa_rot = generarCilindroMesh(
+      [-1124.858, -1872.223, -662.4877 - 600],
+      800, // radio
+      600, // altura
+      40,
+      'rgba(128,128,128,0.5)' // gris translucido al 50%
+    );
+    data3D.push(mesa_rot); // añadir a data3D
+
+    const utillaje = generarCilindroMesh(
+      [-1124.858, -1872.223, -662.4877],
+      500, // radio
+      620, // altura
+      40,
+      'rgba(0,0,255,0.5)' // azul translucido al 50%
+    );
+    data3D.push(utillaje); // añadir a data3D
+
+
+
+    Plotly.newPlot('grafico_3d', data3D, layout3D);
+    Plotly.newPlot('grafico_2d', data2D, layout2D);
+    Plotly.newPlot('grafico_avance', dataAvance, layoutAvance);
+    
+    socket.on('trayectoria_referencia', function(data) {
+      console.log('Trayectoria de referencia actualizada', data); // Verifica qué datos estás recibiendo
+      //trayectoriaReferencia = { x: [], y: [] };
+      data.coordenadas.forEach(punto => {
+        trayectoriaReferencia.x.push(punto[0]);
+        trayectoriaReferencia.y.push(punto[1]);
+      });
+      console.log('Datos de trayectoriaReferencia.x:', trayectoriaReferencia.x);
+      console.log('Datos de trayectoriaReferencia.y:', trayectoriaReferencia.y);
+      // Inicializar gráfica 2D con solo los datos de referencia
+      Plotly.update('grafico_2d', {
+        x: [trayectoriaReferencia.x],
+        y: [trayectoriaReferencia.y]
+      }, {}, [1]); // Actualiza la traza de referencia (índice 1)
+    });
+
+    socket.on('nuevos_datos', (datos) => {
+      const puntos = [
+        datos.base_robot,
+        datos.extremo_eje1,
+        datos.extremo_eje2,
+        datos.extremo_eje3,
+        datos.extremo_eje4,
+        datos.extremo_eje5,
+        datos.flange,
+        datos.tcp_mid,
+        datos.tcp
+      ];
+
+      const xs = puntos.map(p => p[0]);
+      const ys = puntos.map(p => p[1]);
+      const zs = puntos.map(p => p[2]);
+
+      // Actualizar gráfico 3D
+      Plotly.update('grafico_3d', {
+        x: [xs.slice(0, 7), xs.slice(6), [datos.tcp[0]]],
+        y: [ys.slice(0, 7), ys.slice(6), [datos.tcp[1]]],
+        z: [zs.slice(0, 7), zs.slice(6), [datos.tcp[2]]]
+      }, {}, [0, 1, 2]);
+
+      // Actualizar datos de avance
+      datosAvance.x.push(contadorAvance);
+      datosAvance.y.push(datos.avance);
+
+      // Establecer un límite en el número de frames (500 en este caso)
+      const maxFrames = 500;
+      if (datosAvance.x.length > maxFrames) {
+        datosAvance.x.shift();
+        datosAvance.y.shift();
+      }
+
+      // Actualizar gráfico de avance real
+      Plotly.update('grafico_avance', {
+        x: [datosAvance.x],
+        y: [datosAvance.y]
+      }, {}, [0]);
+
+      // Línea horizontal con avance_obt
+      const avanceObjetivoX = [0, contadorAvance];
+      const avanceObjetivoY = [datos.avance_obt, datos.avance_obt];
+
+      // Actualizar la línea de avance objetivo
+      Plotly.update('grafico_avance', {
+        x: [datosAvance.x, avanceObjetivoX],
+        y: [datosAvance.y, avanceObjetivoY]
+      }, {}, [0, 1]);
+
+      // Limitar el rango del eje Y al avance objetivo máximo
+      if (datos.avance_obt > maxAvance) {
+        maxAvance = datos.avance_obt * 1.5; // Establecer el avance máximo a 150% del avance objetivo
+      }
+
+      Plotly.relayout('grafico_avance', {
+        xaxis: { range: [contadorAvance - maxFrames, contadorAvance] }, // Limitar el rango del eje X
+        yaxis: { range: [0, maxAvance] }
+      });
+
+      // Solo guardar posición cuando avance > 0
+      const [x, y] = datos.tcp_base;
+      if (datos.avance > 0) {
+        // añadir valores
+        trayectoria2D.x.push(x);
+        trayectoria2D.y.push(y);
+        // Actualizar gráfico 2D con trayectoria2D y trayectoriaReferencia
+        console.log('trayectoria2D.x:', trayectoria2D.x);
+        console.log('trayectoria2D.y:', trayectoria2D.y);
+
+        Plotly.update('grafico_2d', {
+          x: [trayectoria2D.x, trayectoriaReferencia.x],  // Primero los datos de trayectoria2D
+          y: [trayectoria2D.y, trayectoriaReferencia.y]   // Luego los datos de trayectoriaReferencia
+        }, {}, [0, 1]); // actualiza ambas trazas
+
+      }    
+
+      // Incrementar el contador de avance
+      contadorAvance++;
+    });
+  </script>
+</body>
+</html>
